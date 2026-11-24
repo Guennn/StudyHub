@@ -1,4 +1,4 @@
-
+// StudyHub auth import fix
 import { useState } from "react";
 import { supabase } from "./supabase";
 import "./auth.css";
