@@ -1,7 +1,7 @@
 
 import { useState } from "react";
 import { supabase } from "./supabase";
-import "./Auth.css";
+import "./auth.css";
 
 export default function Auth({ onLogin }) {
   const [mode, setMode] = useState("login");
