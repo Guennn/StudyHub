@@ -1,4 +1,4 @@
-// StudyHub auth import fix
+
 import { useState } from "react";
 import { supabase } from "./supabase";
 import "./auth.css";
@@ -7,6 +7,7 @@ export default function Auth({ onLogin }) {
   const [mode, setMode] = useState("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -108,16 +109,52 @@ export default function Auth({ onLogin }) {
           />
 
           <label htmlFor="auth-password">Password</label>
-          <input
-            id="auth-password"
-            type="password"
-            placeholder="Enter your password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            minLength={6}
-            autoComplete={mode === "login" ? "current-password" : "new-password"}
-          />
+
+          <div
+            style={{
+              position: "relative",
+              width: "100%",
+            }}
+          >
+            <input
+              id="auth-password"
+              type={showPassword ? "text" : "password"}
+              placeholder="Enter your password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              minLength={6}
+              autoComplete={
+                mode === "login" ? "current-password" : "new-password"
+              }
+              style={{
+                paddingRight: "75px",
+                boxSizing: "border-box",
+                width: "100%",
+              }}
+            />
+
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              style={{
+                position: "absolute",
+                right: "12px",
+                top: "50%",
+                transform: "translateY(-50%)",
+                background: "transparent",
+                border: "none",
+                cursor: "pointer",
+                padding: "5px",
+                fontSize: "13px",
+                color: "inherit",
+                zIndex: 2,
+              }}
+            >
+              {showPassword ? "Hide" : "Show"}
+            </button>
+          </div>
 
           {mode === "login" && (
             <button
@@ -154,6 +191,7 @@ export default function Auth({ onLogin }) {
                   setMode("register");
                   setError("");
                   setMessage("");
+                  setShowPassword(false);
                 }}
               >
                 Sign up
@@ -168,6 +206,7 @@ export default function Auth({ onLogin }) {
                   setMode("login");
                   setError("");
                   setMessage("");
+                  setShowPassword(false);
                 }}
               >
                 Log in
