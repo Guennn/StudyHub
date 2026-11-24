@@ -17,7 +17,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   import.meta.url,
 ).toString();
 
-const API = "http://localhost:3001/api";
+const API = "https://studyhub-w8ty.onrender.com/api";
 
 const KEYS = {
   progress: "studyhub_progress",
