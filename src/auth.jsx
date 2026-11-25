@@ -5,6 +5,7 @@ import "./auth.css";
 
 export default function Auth({ onLogin }) {
   const [mode, setMode] = useState("login");
+  const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -20,9 +21,18 @@ export default function Auth({ onLogin }) {
 
     try {
       if (mode === "register") {
+        if (!displayName.trim()) {
+          throw new Error("Please enter your display name.");
+        }
+
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
+          options: {
+            data: {
+              display_name: displayName.trim(),
+            },
+          },
         });
 
         if (error) throw error;
@@ -97,6 +107,22 @@ export default function Auth({ onLogin }) {
         </div>
 
         <form onSubmit={handleSubmit} className="auth-form">
+          {mode === "register" && (
+            <>
+              <label htmlFor="auth-display-name">Display name</label>
+              <input
+                id="auth-display-name"
+                type="text"
+                placeholder="What should we call you?"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                required
+                maxLength={40}
+                autoComplete="nickname"
+              />
+            </>
+          )}
+
           <label htmlFor="auth-email">Email address</label>
           <input
             id="auth-email"
