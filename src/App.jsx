@@ -129,6 +129,15 @@ function App({ onLogout }) {
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMessage, setProfileMessage] = useState("");
   const [accountEmail, setAccountEmail] = useState("");
+  const [accountUID, setAccountUID] = useState("");
+  const [feedbackCategory, setFeedbackCategory] = useState("General Feedback");
+  const [feedbackSubject, setFeedbackSubject] = useState("");
+  const [feedbackMessage, setFeedbackMessage] = useState("");
+  const [feedbackLoading, setFeedbackLoading] = useState(false);
+  const [feedbackNotice, setFeedbackNotice] = useState("");
+  const [feedbackItems, setFeedbackItems] = useState([]);
+  const [feedbackFilter, setFeedbackFilter] = useState("All");
+  const ADMIN_UID = "PASTE_ADMIN_UID_HERE";
   const [profileAvatar, setProfileAvatar] = useState("");
   const [avatarUploadMessage, setAvatarUploadMessage] = useState("");
   const builtInAvatars = ["🐱", "🐶", "🦊", "🐼", "🐸", "🐰", "🐻", "🐯", "🦁", "🐨", "🐷", "🐵", "🦄", "🐙", "👾", "🤖", "🌻", "🌈", "⭐", "🎮", "🚀", "🍀", "🍓", "🦋"];
@@ -142,6 +151,7 @@ function App({ onLogout }) {
       setDisplayName(name);
       setProfileNameInput(name);
       setAccountEmail(user?.email || "");
+      setAccountUID(user?.id || "");
       setProfileAvatar(user?.user_metadata?.profile_avatar || "");
     }
     loadProfile();
@@ -1335,6 +1345,87 @@ const [cloudHydrated, setCloudHydrated] = useState(false);
     setStudyDays([]);
   }
 
+
+  // FEEDBACK
+  const isFeedbackAdmin = accountUID === ADMIN_UID && ADMIN_UID !== "PASTE_ADMIN_UID_HERE";
+
+  async function loadFeedback() {
+    setFeedbackLoading(true);
+    try {
+      let query = supabase.from("studyhub_feedback").select("*").order("created_at", { ascending: false });
+      if (!isFeedbackAdmin) query = query.eq("user_id", accountUID);
+      const { data, error } = await query;
+      if (error) throw error;
+      setFeedbackItems(data || []);
+    } catch (error) {
+      setFeedbackNotice(error.message || "Unable to load feedback.");
+    } finally { setFeedbackLoading(false); }
+  }
+
+  useEffect(() => { if (accountUID && page === "Feedback") loadFeedback(); }, [accountUID, page]);
+
+  async function submitFeedback() {
+    if (!feedbackSubject.trim() || !feedbackMessage.trim()) { setFeedbackNotice("Please complete the subject and message."); return; }
+    setFeedbackLoading(true); setFeedbackNotice("");
+    try {
+      const { error } = await supabase.from("studyhub_feedback").insert({
+        user_id: accountUID, display_name: displayName || accountEmail, email: accountEmail,
+        category: feedbackCategory, subject: feedbackSubject.trim(), message: feedbackMessage.trim(),
+      });
+      if (error) throw error;
+      setFeedbackSubject(""); setFeedbackMessage("");
+      setFeedbackNotice("Feedback submitted successfully!");
+      await loadFeedback();
+    } catch (error) { setFeedbackNotice(error.message || "Feedback could not be submitted."); }
+    finally { setFeedbackLoading(false); }
+  }
+
+  async function updateFeedbackStatus(id, status) {
+    try {
+      const { error } = await supabase.from("studyhub_feedback").update({ status }).eq("id", id);
+      if (error) throw error;
+      await loadFeedback();
+    } catch (error) { setFeedbackNotice(error.message || "Status update failed."); }
+  }
+
+  async function deleteFeedback(id) {
+    if (!window.confirm("Delete this feedback permanently?")) return;
+    try {
+      const { error } = await supabase.from("studyhub_feedback").delete().eq("id", id);
+      if (error) throw error;
+      await loadFeedback();
+    } catch (error) { setFeedbackNotice(error.message || "Delete failed."); }
+  }
+
+  function renderFeedback() {
+    const visibleFeedback = feedbackFilter === "All" ? feedbackItems : feedbackItems.filter(item => item.status === feedbackFilter);
+    return (
+      <div className="page-content studyhub-feedback-page">
+        <div className="welcome-section"><h1>{isFeedbackAdmin ? "Feedback Inbox 💡" : "Feedback 💡"}</h1><p>{isFeedbackAdmin ? "Review feedback submitted by StudyHub users." : "Report a bug, suggest a feature, or share your thoughts."}</p></div>
+        {!isFeedbackAdmin && <div className="section-card feedback-form-card">
+          <h2>Send Feedback</h2>
+          <label>Category</label><select value={feedbackCategory} onChange={e => setFeedbackCategory(e.target.value)}><option>Bug Report</option><option>Suggestion</option><option>General Feedback</option></select>
+          <label>Subject</label><input value={feedbackSubject} maxLength={120} onChange={e => setFeedbackSubject(e.target.value)} placeholder="Briefly describe your feedback"/>
+          <label>Message</label><textarea rows={5} maxLength={5000} value={feedbackMessage} onChange={e => setFeedbackMessage(e.target.value)} placeholder="Tell us more..."/>
+          <button className="primary-button" disabled={feedbackLoading} onClick={submitFeedback}>{feedbackLoading ? "Submitting..." : "Submit Feedback"}</button>
+          {feedbackNotice && <p className="feedback-notice">{feedbackNotice}</p>}
+        </div>}
+        <div className="section-card feedback-list-card">
+          <div className="section-header"><h2>{isFeedbackAdmin ? "Submitted Feedback" : "My Feedback"}</h2>{isFeedbackAdmin && <select value={feedbackFilter} onChange={e => setFeedbackFilter(e.target.value)}><option>All</option><option>Pending</option><option>Reviewed</option><option>Resolved</option></select>}</div>
+          {feedbackLoading && <p>Loading feedback...</p>}
+          {!feedbackLoading && visibleFeedback.length === 0 && <p>No feedback to display yet.</p>}
+          {visibleFeedback.map(item => <article className="feedback-item" key={item.id}>
+            <div className="feedback-item-top"><span className="feedback-category">{item.category}</span><span className={`feedback-status status-${(item.status || "Pending").toLowerCase()}`}>{item.status || "Pending"}</span></div>
+            <h3>{item.subject}</h3><p className="feedback-message-text">{item.message}</p>
+            <small>{item.display_name || item.email || "Student"}{item.email && item.display_name ? ` • ${item.email}` : ""} • {item.created_at ? new Date(item.created_at).toLocaleString() : ""}</small>
+            {isFeedbackAdmin && <div className="feedback-admin-actions"><label>Status</label><select value={item.status || "Pending"} onChange={e => updateFeedbackStatus(item.id, e.target.value)}><option>Pending</option><option>Reviewed</option><option>Resolved</option></select><button className="secondary-button" onClick={() => deleteFeedback(item.id)}>Delete</button></div>}
+          </article>)}
+          {!isFeedbackAdmin && feedbackNotice && <p className="feedback-notice">{feedbackNotice}</p>}
+        </div>
+      </div>
+    );
+  }
+
   // NAVIGATION
   const navigation = [
     { name: "Home", icon: "🏠" },
@@ -1347,6 +1438,7 @@ const [cloudHydrated, setCloudHydrated] = useState(false);
     { name: "Study Planner", icon: "📅" },
     { name: "Study Progress", icon: "📈" },
     { name: "Profile", icon: "👤" },
+    { name: "Feedback", icon: "💡" },
   ];
 
   const level = Math.floor(xp / 100) + 1;
@@ -2713,6 +2805,8 @@ const [cloudHydrated, setCloudHydrated] = useState(false);
         return renderProgress();
       case "Profile":
         return renderProfile();
+      case "Feedback":
+        return renderFeedback();
       default:
         return renderHome();
     }

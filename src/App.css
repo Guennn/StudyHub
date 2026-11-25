@@ -4884,3 +4884,26 @@ button:disabled {
 .dark-mode .note-maker-actions button { background:#1e293b;color:#e2e8f0;border-color:#475569; }
 .dark-mode .note-maker-actions button:last-child { background:#16a34a;border-color:#16a34a;color:white; }
 @media(max-width:650px){.note-maker-panel,.note-maker-result{padding:16px}.note-maker-style-grid{grid-template-columns:1fr}.note-maker-heading h1{font-size:25px}.note-maker-actions{width:100%}.note-maker-actions button{flex:1}}
+
+
+/* FEEDBACK */
+.studyhub-feedback-page { max-width: 1050px; }
+.feedback-form-card, .feedback-list-card { display:flex; flex-direction:column; gap:12px; }
+.feedback-form-card label, .feedback-admin-actions label { font-size:13px; font-weight:650; }
+.feedback-form-card input, .feedback-form-card textarea, .feedback-form-card select, .feedback-admin-actions select, .feedback-list-card select { width:100%; padding:11px 12px; border:1px solid #d9e1e8; border-radius:9px; background:var(--input-bg, #fff); color:inherit; }
+.feedback-form-card textarea { resize:vertical; }
+.feedback-item { border:1px solid #e2e8f0; border-radius:12px; padding:16px; margin:12px 0; }
+.feedback-item-top { display:flex; justify-content:space-between; gap:10px; align-items:center; margin-bottom:8px; }
+.feedback-category, .feedback-status { border-radius:20px; padding:5px 10px; font-size:12px; font-weight:650; background:#f1f5f9; }
+.feedback-status.status-pending { background:#fff7ed; color:#9a3412; }
+.feedback-status.status-reviewed { background:#eff6ff; color:#1d4ed8; }
+.feedback-status.status-resolved { background:#ecfdf5; color:#047857; }
+.feedback-item h3 { margin:6px 0; }
+.feedback-message-text { white-space:pre-wrap; line-height:1.6; }
+.feedback-item small { color:#64748b; }
+.feedback-admin-actions { display:flex; gap:10px; align-items:center; margin-top:12px; flex-wrap:wrap; }
+.feedback-admin-actions select { max-width:180px; }
+.feedback-notice { color:#15803d; font-size:14px; }
+.dark-mode .feedback-item { border-color:#334155; }
+.dark-mode .feedback-form-card input, .dark-mode .feedback-form-card textarea, .dark-mode .feedback-form-card select, .dark-mode .feedback-admin-actions select, .dark-mode .feedback-list-card select { background:#1e293b; border-color:#475569; color:#f8fafc; }
+@media(max-width:650px){ .feedback-admin-actions { align-items:stretch; } .feedback-admin-actions select { max-width:none; } }
