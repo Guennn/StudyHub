@@ -4803,3 +4803,30 @@ button:disabled {
 .studyhub-profile-email { padding: 12px 14px; border-radius: 10px; background: var(--input-bg, #f3f4f6); overflow-wrap: anywhere; }
 .studyhub-profile-message { margin: 0; }
 .dark-mode .studyhub-profile-input { color: inherit; }
+
+
+/* PROFILE CUSTOMIZATION + AVATAR GALLERY */
+.studyhub-profile-heading { margin: 0; font-size: 18px; }
+.studyhub-profile-help { margin: -8px 0 4px; color: #64748b; font-size: 13px; }
+.studyhub-avatar-gallery { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 8px 0 12px; }
+.studyhub-avatar-choice { position: relative; min-width: 0; aspect-ratio: 1; border: 2px solid transparent; border-radius: 14px; background: #f1f5f9; font-size: 30px; display: grid; place-items: center; transition: .15s; }
+.studyhub-avatar-choice:hover { transform: translateY(-2px); border-color: #86efac; }
+.studyhub-avatar-choice.selected { border-color: #16a34a; background: #eaf7ee; box-shadow: 0 0 0 2px rgba(22,163,74,.12); }
+.studyhub-avatar-check { position: absolute; right: 3px; top: 3px; width: 19px; height: 19px; border-radius: 50%; display: grid; place-items: center; background: #16a34a; color: white; font-size: 12px; font-weight: 800; }
+.studyhub-upload-avatar { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 14px; border: 1px dashed #94a3b8; border-radius: 10px; cursor: pointer; font-size: 13px; margin: 4px 0 10px; }
+.studyhub-upload-avatar input { display: none; }
+.studyhub-avatar-image { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+.studyhub-profile-avatar:has(.studyhub-avatar-image) { overflow: hidden; padding: 0; }
+.studyhub-sidebar-user { display: flex; width: 100%; align-items: center; gap: 10px; border: 0; border-top: 1px solid #e2e8f0; padding: 12px 5px; background: transparent; text-align: left; cursor: pointer; }
+.studyhub-sidebar-avatar { width: 36px; height: 36px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; background: #d1fae5; color: #15803d; font-size: 20px; overflow: hidden; }
+.studyhub-sidebar-avatar .studyhub-avatar-image { width: 36px; height: 36px; }
+.studyhub-sidebar-user-text { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.studyhub-sidebar-user-text strong { color: #334155; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 145px; }
+.studyhub-sidebar-user-text small { color: #94a3b8; font-size: 10px; }
+.app.dark-mode .studyhub-profile-help { color: #94a3b8; }
+.app.dark-mode .studyhub-avatar-choice { background: #273449; }
+.app.dark-mode .studyhub-avatar-choice.selected { background: #164e32; }
+.app.dark-mode .studyhub-upload-avatar { border-color: #475569; }
+.app.dark-mode .studyhub-sidebar-user { border-color: #334155; }
+.app.dark-mode .studyhub-sidebar-user-text strong { color: #e2e8f0; }
+@media (max-width: 600px) { .studyhub-avatar-gallery { grid-template-columns: repeat(4, minmax(0,1fr)); } .studyhub-sidebar-user-text { display: none; } .studyhub-sidebar-user { justify-content: center; } }

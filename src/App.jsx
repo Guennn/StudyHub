@@ -124,6 +124,9 @@ function App({ onLogout }) {
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMessage, setProfileMessage] = useState("");
   const [accountEmail, setAccountEmail] = useState("");
+  const [profileAvatar, setProfileAvatar] = useState("");
+  const [avatarUploadMessage, setAvatarUploadMessage] = useState("");
+  const builtInAvatars = ["🐱", "🐶", "🦊", "🐼", "🐸", "🐰", "🐻", "🐯", "🦁", "🐨", "🐷", "🐵", "🦄", "🐙", "👾", "🤖", "🌻", "🌈", "⭐", "🎮", "🚀", "🍀", "🍓", "🦋"];
 
   useEffect(() => {
     async function loadProfile() {
@@ -134,6 +137,7 @@ function App({ onLogout }) {
       setDisplayName(name);
       setProfileNameInput(name);
       setAccountEmail(user?.email || "");
+      setProfileAvatar(user?.user_metadata?.profile_avatar || "");
     }
     loadProfile();
   }, []);
@@ -143,7 +147,7 @@ function App({ onLogout }) {
     if (!cleaned) { setProfileMessage("Please enter a display name."); return; }
     setProfileSaving(true); setProfileMessage("");
     try {
-      const { data, error } = await supabase.auth.updateUser({ data: { display_name: cleaned } });
+      const { data, error } = await supabase.auth.updateUser({ data: { display_name: cleaned, profile_avatar: profileAvatar } });
       if (error) throw error;
       const savedName = data.user?.user_metadata?.display_name || cleaned;
       setDisplayName(savedName); setProfileNameInput(savedName);
@@ -2564,16 +2568,45 @@ const [cloudHydrated, setCloudHydrated] = useState(false);
     );
   }
 
+  function renderProfileAvatar() {
+    if (profileAvatar.startsWith("data:image")) return <img src={profileAvatar} alt="Profile" className="studyhub-avatar-image" />;
+    if (profileAvatar) return <span>{profileAvatar}</span>;
+    return <span>{(displayName || accountEmail || "S").charAt(0).toUpperCase()}</span>;
+  }
+
+  function handleAvatarUpload(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { setAvatarUploadMessage("Please choose an image file."); return; }
+    if (file.size > 1024 * 1024) { setAvatarUploadMessage("Please choose an image smaller than 1 MB."); return; }
+    const reader = new FileReader();
+    reader.onload = () => { setProfileAvatar(String(reader.result || "")); setAvatarUploadMessage("Photo selected. Click Save Profile to apply it."); };
+    reader.onerror = () => setAvatarUploadMessage("Unable to read that image.");
+    reader.readAsDataURL(file);
+    event.target.value = "";
+  }
+
   function renderProfile() {
     return (
       <div className="page-content">
-        <div className="welcome-section"><h1>My Profile 👤</h1><p>Manage your StudyHub account details.</p></div>
+        <div className="welcome-section"><h1>My Profile 👤</h1><p>Personalize your StudyHub account.</p></div>
         <div className="section-card studyhub-profile-card">
-          <div className="studyhub-profile-avatar">{(displayName || accountEmail || "S").charAt(0).toUpperCase()}</div>
+          <div className="studyhub-profile-avatar">{renderProfileAvatar()}</div>
+          <h2 className="studyhub-profile-heading">Profile picture</h2>
+          <p className="studyhub-profile-help">Choose one of our avatars or upload your own image.</p>
+          <div className="studyhub-avatar-gallery">
+            {builtInAvatars.map((avatar, index) => (
+              <button type="button" key={`${avatar}-${index}`} className={`studyhub-avatar-choice ${profileAvatar === avatar ? "selected" : ""}`} onClick={() => { setProfileAvatar(avatar); setAvatarUploadMessage("Avatar selected. Click Save Profile to apply it."); }} aria-label={`Choose avatar ${avatar}`} title={`Choose ${avatar}`}>
+                {avatar}{profileAvatar === avatar && <span className="studyhub-avatar-check">✓</span>}
+              </button>
+            ))}
+          </div>
+          <label className="studyhub-upload-avatar">📷 Upload your own picture<input type="file" accept="image/*" onChange={handleAvatarUpload} /></label>
+          {avatarUploadMessage && <p className="studyhub-profile-message">{avatarUploadMessage}</p>}
           <label htmlFor="studyhub-profile-name">Display name</label>
           <input id="studyhub-profile-name" className="studyhub-profile-input" type="text" maxLength={40} value={profileNameInput} onChange={(e) => setProfileNameInput(e.target.value)} placeholder="Enter your display name" />
           <label>Email address</label><div className="studyhub-profile-email">{accountEmail || "Not available"}</div>
-          <button className="primary-button" onClick={saveProfileName} disabled={profileSaving}>{profileSaving ? "Saving..." : "Save display name"}</button>
+          <button className="primary-button" onClick={saveProfileName} disabled={profileSaving}>{profileSaving ? "Saving..." : "Save Profile"}</button>
           {profileMessage && <p className="studyhub-profile-message">{profileMessage}</p>}
         </div>
       </div>
@@ -2632,6 +2665,10 @@ const [cloudHydrated, setCloudHydrated] = useState(false);
         </div>
 
         <div className="sidebar-bottom">
+          <button className="studyhub-sidebar-user" onClick={() => setPage("Profile")} title="Open profile">
+            <span className="studyhub-sidebar-avatar">{renderProfileAvatar()}</span>
+            <span className="studyhub-sidebar-user-text"><strong>{displayName || "My Profile"}</strong><small>Account settings</small></span>
+          </button>
           <div className="backend-status">
             <span className={`status-dot ${health === "online" ? "online" : "offline"}`} />
             <span>
