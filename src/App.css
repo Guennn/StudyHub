@@ -4796,3 +4796,10 @@ button:disabled {
     padding-top: 8px !important;
   }
 }
+/* StudyHub profile page */
+.studyhub-profile-card { max-width: 520px; display: flex; flex-direction: column; gap: 14px; }
+.studyhub-profile-avatar { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; font-weight: 700; background: var(--accent, #16a34a); color: white; margin-bottom: 6px; }
+.studyhub-profile-input { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--border-color, #d1d5db); border-radius: 10px; background: var(--input-bg, white); color: inherit; font: inherit; }
+.studyhub-profile-email { padding: 12px 14px; border-radius: 10px; background: var(--input-bg, #f3f4f6); overflow-wrap: anywhere; }
+.studyhub-profile-message { margin: 0; }
+.dark-mode .studyhub-profile-input { color: inherit; }

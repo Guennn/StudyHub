@@ -11,6 +11,7 @@ import {
   deleteSubjectMaterialsFromCloud,
 } from "./materialsCloud";
 import { loadStudyHubDataFromCloud, saveStudyHubDataToCloud } from "./studyhubCloudSync";
+import { supabase } from "./supabase";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
@@ -118,6 +119,38 @@ function isCorrectAnswer(userAnswer, correctAnswer) {
 
 function App({ onLogout }) {
   const [page, setPage] = useState("Home");
+  const [displayName, setDisplayName] = useState("");
+  const [profileNameInput, setProfileNameInput] = useState("");
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileMessage, setProfileMessage] = useState("");
+  const [accountEmail, setAccountEmail] = useState("");
+
+  useEffect(() => {
+    async function loadProfile() {
+      const { data, error } = await supabase.auth.getUser();
+      if (error) { console.error("Profile loading error:", error); return; }
+      const user = data?.user;
+      const name = user?.user_metadata?.display_name || "";
+      setDisplayName(name);
+      setProfileNameInput(name);
+      setAccountEmail(user?.email || "");
+    }
+    loadProfile();
+  }, []);
+
+  async function saveProfileName() {
+    const cleaned = profileNameInput.trim();
+    if (!cleaned) { setProfileMessage("Please enter a display name."); return; }
+    setProfileSaving(true); setProfileMessage("");
+    try {
+      const { data, error } = await supabase.auth.updateUser({ data: { display_name: cleaned } });
+      if (error) throw error;
+      const savedName = data.user?.user_metadata?.display_name || cleaned;
+      setDisplayName(savedName); setProfileNameInput(savedName);
+      setProfileMessage("Display name updated successfully!");
+    } catch (error) { setProfileMessage(error.message || "Unable to update display name."); }
+    finally { setProfileSaving(false); }
+  }
 
   // SUBJECTS
   const [subjects, setSubjects] = useState(() =>
@@ -1303,6 +1336,7 @@ const [cloudHydrated, setCloudHydrated] = useState(false);
     { name: "AI Tutor", icon: "💬" },
     { name: "Study Planner", icon: "📅" },
     { name: "Study Progress", icon: "📈" },
+    { name: "Profile", icon: "👤" },
   ];
 
   const level = Math.floor(xp / 100) + 1;
@@ -1327,7 +1361,7 @@ const [cloudHydrated, setCloudHydrated] = useState(false);
     return (
       <div className="page-content">
         <div className="welcome-section">
-          <h1>Welcome to StudyHub! 👋</h1>
+          <h1>Welcome back{displayName ? `, ${displayName}` : " to StudyHub"}! 👋</h1>
           <p>Learn smarter, stay organized, and reach your study goals.</p>
         </div>
 
@@ -2530,6 +2564,22 @@ const [cloudHydrated, setCloudHydrated] = useState(false);
     );
   }
 
+  function renderProfile() {
+    return (
+      <div className="page-content">
+        <div className="welcome-section"><h1>My Profile 👤</h1><p>Manage your StudyHub account details.</p></div>
+        <div className="section-card studyhub-profile-card">
+          <div className="studyhub-profile-avatar">{(displayName || accountEmail || "S").charAt(0).toUpperCase()}</div>
+          <label htmlFor="studyhub-profile-name">Display name</label>
+          <input id="studyhub-profile-name" className="studyhub-profile-input" type="text" maxLength={40} value={profileNameInput} onChange={(e) => setProfileNameInput(e.target.value)} placeholder="Enter your display name" />
+          <label>Email address</label><div className="studyhub-profile-email">{accountEmail || "Not available"}</div>
+          <button className="primary-button" onClick={saveProfileName} disabled={profileSaving}>{profileSaving ? "Saving..." : "Save display name"}</button>
+          {profileMessage && <p className="studyhub-profile-message">{profileMessage}</p>}
+        </div>
+      </div>
+    );
+  }
+
   function renderCurrentPage() {
     switch (page) {
       case "Home":
@@ -2548,6 +2598,8 @@ const [cloudHydrated, setCloudHydrated] = useState(false);
         return renderPlanner();
       case "Study Progress":
         return renderProgress();
+      case "Profile":
+        return renderProfile();
       default:
         return renderHome();
     }
