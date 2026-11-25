@@ -137,7 +137,7 @@ function App({ onLogout }) {
   const [feedbackNotice, setFeedbackNotice] = useState("");
   const [feedbackItems, setFeedbackItems] = useState([]);
   const [feedbackFilter, setFeedbackFilter] = useState("All");
-  const ADMIN_UID = "PASTE_ADMIN_UID_HERE";
+  const ADMIN_UID = "be493e8b-de87-4769-bc1f-4c50e92d3d0a";
   const [profileAvatar, setProfileAvatar] = useState("");
   const [avatarUploadMessage, setAvatarUploadMessage] = useState("");
   const builtInAvatars = ["🐱", "🐶", "🦊", "🐼", "🐸", "🐰", "🐻", "🐯", "🦁", "🐨", "🐷", "🐵", "🦄", "🐙", "👾", "🤖", "🌻", "🌈", "⭐", "🎮", "🚀", "🍀", "🍓", "🦋"];
