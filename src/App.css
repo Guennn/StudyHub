@@ -4830,3 +4830,57 @@ button:disabled {
 .app.dark-mode .studyhub-sidebar-user { border-color: #334155; }
 .app.dark-mode .studyhub-sidebar-user-text strong { color: #e2e8f0; }
 @media (max-width: 600px) { .studyhub-avatar-gallery { grid-template-columns: repeat(4, minmax(0,1fr)); } .studyhub-sidebar-user-text { display: none; } .studyhub-sidebar-user { justify-content: center; } }
+
+/* AI NOTE MAKER */
+.note-maker-page { max-width: 1050px; }
+.note-maker-heading { display:flex; align-items:center; gap:18px; margin:15px 0 28px; }
+.note-maker-icon { width:60px;height:60px;display:grid;place-items:center;border-radius:18px;background:#eaf7ee;font-size:28px; }
+.note-maker-eyebrow { margin:0;color:#16a34a;font-size:11px;font-weight:800;letter-spacing:1.4px; }
+.note-maker-heading h1 { margin:5px 0;font-size:30px;color:#1e293b; }
+.note-maker-heading p:last-child { margin:0;color:#64748b;font-size:13px; }
+.note-maker-panel,.note-maker-result { background:#fff;border:1px solid #e2e8f0;border-radius:17px;padding:24px;margin-bottom:24px; }
+.note-maker-upload { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border:2px dashed #cbd5e1;border-radius:15px;padding:32px 18px;cursor:pointer;text-align:center;transition:.2s; }
+.note-maker-upload:hover { border-color:#16a34a;background:#f8fdf9; }
+.note-maker-upload input { display:none; }
+.note-maker-upload-icon { font-size:30px; }
+.note-maker-upload span:not(.note-maker-upload-icon) { color:#64748b;font-size:12px; }
+.note-maker-upload small { color:#16a34a;font-weight:700; }
+.note-maker-files { margin-top:16px;border:1px solid #e2e8f0;border-radius:12px;padding:14px; }
+.note-maker-files-title { display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:13px; }
+.note-maker-files-title button { border:0;background:none;color:#16a34a;cursor:pointer; }
+.note-maker-file { display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #f1f5f9; }
+.note-maker-file>span { font-size:22px; }
+.note-maker-file div { display:flex;flex-direction:column;gap:4px;min-width:0; }
+.note-maker-file strong { font-size:12px;overflow-wrap:anywhere; }
+.note-maker-file small { font-size:10px;color:#94a3b8; }
+.note-maker-file button { margin-left:auto;border:0;background:none;color:#94a3b8;font-size:22px;cursor:pointer; }
+.note-maker-style-label { display:flex;flex-direction:column;gap:5px;margin:24px 0 12px; }
+.note-maker-style-label strong { font-size:14px; }
+.note-maker-style-label span { font-size:12px;color:#64748b; }
+.note-maker-style-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px; }
+.note-maker-style { position:relative;text-align:left;display:flex;flex-direction:column;gap:8px;padding:17px;border:1px solid #e2e8f0;background:white;border-radius:13px;color:#334155;cursor:pointer; }
+.note-maker-style.selected { border:2px solid #16a34a;background:#f8fdf9;padding:16px; }
+.note-maker-style strong { font-size:13px; }
+.note-maker-style small { font-size:11px;line-height:1.5;color:#64748b; }
+.note-maker-style-check { position:absolute;top:12px;right:12px;width:20px;height:20px;border-radius:50%;background:#16a34a;color:white;display:grid;place-items:center;font-size:12px; }
+.note-maker-generate { width:100%;margin-top:20px;border:0;border-radius:10px;background:#16a34a;color:#fff;padding:14px;font-weight:700;cursor:pointer; }
+.note-maker-generate:hover { background:#15803d; }
+.note-maker-generate:disabled { opacity:.55;cursor:not-allowed; }
+.note-maker-message { margin-top:14px;padding:12px;border-radius:10px;font-size:13px; }
+.note-maker-message.error { background:#fff1f2;color:#be123c; }
+.note-maker-message.success { background:#f0fdf4;color:#166534; }
+.note-maker-result-header { display:flex;justify-content:space-between;align-items:flex-start;gap:15px;flex-wrap:wrap;margin-bottom:18px; }
+.note-maker-result-header h2 { margin:0 0 5px;font-size:19px; }
+.note-maker-result-header small { color:#64748b;font-size:11px; }
+.note-maker-actions { display:flex;gap:8px;flex-wrap:wrap; }
+.note-maker-actions button { border:1px solid #dbe3eb;background:#fff;color:#334155;border-radius:9px;padding:9px 12px;font-size:12px;cursor:pointer; }
+.note-maker-actions button:last-child { border-color:#16a34a;background:#16a34a;color:white; }
+.note-maker-content { border-top:1px solid #e2e8f0;padding-top:15px;color:#334155;line-height:1.75;overflow-wrap:anywhere; }
+.note-maker-content h1,.note-maker-content h2,.note-maker-content h3 { color:#1e293b;margin-top:22px; }
+.note-maker-content li { margin:6px 0; }
+.dark-mode .note-maker-panel,.dark-mode .note-maker-result,.dark-mode .note-maker-style,.dark-mode .note-maker-upload { background:#17212b;border-color:#334155;color:#e2e8f0; }
+.dark-mode .note-maker-style.selected { background:#183328;border-color:#22c55e; }
+.dark-mode .note-maker-content,.dark-mode .note-maker-content h1,.dark-mode .note-maker-content h2,.dark-mode .note-maker-content h3 { color:#e2e8f0; }
+.dark-mode .note-maker-actions button { background:#1e293b;color:#e2e8f0;border-color:#475569; }
+.dark-mode .note-maker-actions button:last-child { background:#16a34a;border-color:#16a34a;color:white; }
+@media(max-width:650px){.note-maker-panel,.note-maker-result{padding:16px}.note-maker-style-grid{grid-template-columns:1fr}.note-maker-heading h1{font-size:25px}.note-maker-actions{width:100%}.note-maker-actions button{flex:1}}

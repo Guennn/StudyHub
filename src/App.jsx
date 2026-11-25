@@ -18,8 +18,9 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   import.meta.url,
 ).toString();
 
-const API = "https://studyhub-w8ty.onrender.com/api";
-
+const API = import.meta.env.DEV
+  ? "http://localhost:3001/api"
+  : "https://studyhub-w8ty.onrender.com/api";
 const KEYS = {
   progress: "studyhub_progress",
   planner: "studyhub_planner",
@@ -119,6 +120,12 @@ function isCorrectAnswer(userAnswer, correctAnswer) {
 
 function App({ onLogout }) {
   const [page, setPage] = useState("Home");
+  const [noteMakerFiles, setNoteMakerFiles] = useState([]);
+  const [noteMakerStyle, setNoteMakerStyle] = useState("short");
+  const [noteMakerLoading, setNoteMakerLoading] = useState(false);
+  const [noteMakerError, setNoteMakerError] = useState("");
+  const [noteMakerResult, setNoteMakerResult] = useState("");
+  const [noteMakerProvider, setNoteMakerProvider] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [profileNameInput, setProfileNameInput] = useState("");
   const [profileSaving, setProfileSaving] = useState(false);
@@ -1334,6 +1341,7 @@ const [cloudHydrated, setCloudHydrated] = useState(false);
   const navigation = [
     { name: "Home", icon: "🏠" },
     { name: "My Materials", icon: "📚" },
+    { name: "AI Note Maker", icon: "✨" },
     { name: "Reviewer", icon: "📝" },
     { name: "Flashcards", icon: "🃏" },
     { name: "Quizzes", icon: "🎯" },
@@ -1753,6 +1761,78 @@ const [cloudHydrated, setCloudHydrated] = useState(false);
   }
 
   // REVIEWER
+
+  // AI NOTE MAKER
+  async function handleNoteMakerFiles(event) {
+    const selected = Array.from(event.target.files || []);
+    event.target.value = "";
+    if (!selected.length) return;
+    setNoteMakerError("");
+    const allowed = ["pdf", "docx", "pptx", "txt"];
+    const valid = selected.filter((file) => allowed.includes(file.name.split(".").pop().toLowerCase()));
+    if (valid.length !== selected.length) setNoteMakerError("Only PDF, DOCX, PPTX, and TXT files are supported. Unsupported files were skipped.");
+    const oversized = valid.filter((file) => file.size > 15 * 1024 * 1024);
+    if (oversized.length) setNoteMakerError((previous) => [previous, `${oversized.map((f) => f.name).join(", ")} exceed the 15 MB per-file limit.`].filter(Boolean).join(" "));
+    const safe = valid.filter((file) => file.size <= 15 * 1024 * 1024);
+    setNoteMakerFiles((previous) => [...previous, ...safe].slice(0, 5));
+  }
+
+  async function generateNoteMakerNotes() {
+    if (!noteMakerFiles.length) { setNoteMakerError("Please upload at least one file first."); return; }
+    setNoteMakerLoading(true); setNoteMakerError(""); setNoteMakerResult("");
+    try {
+      const extracted = await Promise.all(noteMakerFiles.map(async (file) => ({ name: file.name, text: await extractText(file) })));
+      const text = extracted.map((item) => `SOURCE FILE: ${item.name}\n\n${item.text}`).join("\n\n---\n\n");
+      const result = await requestAI("/generate-notes", { text, style: noteMakerStyle });
+      setNoteMakerResult(result.notes || ""); setNoteMakerProvider(result.provider || "");
+      recordStudyActivity("Generated study notes", 10);
+    } catch (error) { setNoteMakerError(error.message || "Unable to generate notes."); }
+    finally { setNoteMakerLoading(false); }
+  }
+
+  function saveNoteMakerNotes() {
+    if (!noteMakerResult.trim()) return;
+    saveArtifact("Notes", `${activeSubjectData?.name || "Subject"} Study Notes`, noteMakerResult);
+    setNoteMakerError("Notes saved to your StudyHub subject!");
+  }
+
+  function downloadNoteMakerNotes() {
+    if (!noteMakerResult) return;
+    const blob = new Blob([noteMakerResult], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = "StudyHub-Study-Notes.md"; link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function copyNoteMakerNotes() {
+    try { await navigator.clipboard.writeText(noteMakerResult); setNoteMakerError("Notes copied to clipboard!"); }
+    catch { setNoteMakerError("Clipboard access failed. You can select and copy the notes manually."); }
+  }
+
+  function renderNoteMaker() {
+    const styles = [
+      { value: "short", label: "Short & Concise Notes", desc: "Condensed bullet points, only essential information." },
+      { value: "detailed", label: "Detailed Reviewer", desc: "Organized sections with explanations and examples." },
+      { value: "terms", label: "Key Terms & Definitions", desc: "Important vocabulary and concise definitions." },
+      { value: "handwritten", label: "Handwritten-style Notes", desc: "Easy-to-copy outline with headings and bullet points." },
+    ];
+    return (
+      <div className="dashboard note-maker-page">
+        <div className="note-maker-heading"><div className="note-maker-icon">✨</div><div><p className="note-maker-eyebrow">AI STUDY TOOL</p><h1>AI Note Maker</h1><p>Upload your school files and turn them into organized notes for studying.</p></div></div>
+        <div className="note-maker-panel">
+          <label className="note-maker-upload"><input type="file" accept=".pdf,.docx,.pptx,.txt" multiple onChange={handleNoteMakerFiles}/><span className="note-maker-upload-icon">📂</span><strong>Choose your files</strong><span>PDF, DOCX, PPTX or TXT • Up to 5 files • 15 MB each</span><small>Click to browse files</small></label>
+          {noteMakerFiles.length > 0 && <div className="note-maker-files"><div className="note-maker-files-title"><strong>Selected files ({noteMakerFiles.length})</strong><button onClick={() => setNoteMakerFiles([])}>Clear all</button></div>{noteMakerFiles.map((file, index) => <div className="note-maker-file" key={`${file.name}-${index}`}><span>📄</span><div><strong>{file.name}</strong><small>{(file.size / 1024 / 1024).toFixed(2)} MB</small></div><button aria-label={`Remove ${file.name}`} onClick={() => setNoteMakerFiles((previous) => previous.filter((_, i) => i !== index))}>×</button></div>)}</div>}
+          <div className="note-maker-style-label"><strong>Choose your note format</strong><span>Select how AI should organize the notes.</span></div>
+          <div className="note-maker-style-grid">{styles.map((style) => <button key={style.value} className={`note-maker-style ${noteMakerStyle === style.value ? "selected" : ""}`} onClick={() => setNoteMakerStyle(style.value)}><span className="note-maker-style-check">{noteMakerStyle === style.value ? "✓" : ""}</span><strong>{style.label}</strong><small>{style.desc}</small></button>)}</div>
+          <button className="note-maker-generate" disabled={noteMakerLoading || !noteMakerFiles.length} onClick={generateNoteMakerNotes}>{noteMakerLoading ? "✨ Reading files and making notes..." : "✨ Generate My Notes"}</button>
+          {noteMakerError && <div className={`note-maker-message ${noteMakerError.includes("saved") || noteMakerError.includes("copied") ? "success" : "error"}`}>{noteMakerError}</div>}
+        </div>
+        {noteMakerResult && <div className="note-maker-result"><div className="note-maker-result-header"><div><h2>Your Study Notes</h2>{noteMakerProvider && <small>Generated using {noteMakerProvider}</small>}</div><div className="note-maker-actions"><button onClick={copyNoteMakerNotes}>Copy</button><button onClick={downloadNoteMakerNotes}>Download</button><button onClick={saveNoteMakerNotes}>Save to {activeSubjectData?.name || "Subject"}</button></div></div><div className="note-maker-content"><ReactMarkdown>{noteMakerResult}</ReactMarkdown></div></div>}
+      </div>
+    );
+  }
+
   function renderReviewer() {
     return (
       <div className="page-content">
@@ -2619,6 +2699,8 @@ const [cloudHydrated, setCloudHydrated] = useState(false);
         return renderHome();
       case "My Materials":
         return renderMaterials();
+      case "AI Note Maker":
+        return renderNoteMaker();
       case "Reviewer":
         return renderReviewer();
       case "Flashcards":

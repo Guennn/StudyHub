@@ -1,4 +1,3 @@
-
 import express from "express";
 import dotenv from "dotenv";
 import cors from "cors";
@@ -575,6 +574,28 @@ app.post("/api/study-chat", async (req, res) => {
   } catch (error) {
     console.error("[Study Chat]", error.message);
     res.status(500).json({ error: error.message || "Failed to answer." });
+  }
+});
+
+
+// GENERATE STUDY NOTES
+app.post("/api/generate-notes", async (req, res) => {
+  try {
+    const text = validateText(req.body?.text);
+    const style = String(req.body?.style || "short");
+    const styleInstructions = {
+      short: "Create short, concise note-taking bullets. Keep only key concepts, facts, definitions, and important examples. Avoid filler and repetition.",
+      detailed: "Create a detailed but organized study reviewer. Use headings and subheadings, explain concepts clearly, include key definitions and examples present in the material, and preserve important details.",
+      terms: "Extract the important key terms and concepts. Format each as term followed by a concise definition. Include a brief context/example only when useful and supported by the source.",
+      handwritten: "Create notes that are easy for a student to copy by hand. Use clear headings, short bullet points, concise explanations, simple wording, and important terms. Avoid long paragraphs.",
+    };
+    const instruction = styleInstructions[style] || styleInstructions.short;
+    const prompt = `You are StudyHub, a careful study-notes assistant. Create study notes based ONLY on the source material below. Do not invent facts or add unsupported information. If the source is unclear or incomplete, indicate this briefly.\n\nFORMAT INSTRUCTIONS: ${instruction}\n\nUse Markdown with useful headings and bullets. Keep the result easy to study.\n\nSOURCE MATERIAL:\n${text}`;
+    const { result, provider } = await generateWithFallback(prompt);
+    res.json({ notes: result, provider });
+  } catch (error) {
+    console.error("[Note Maker]", error.message);
+    res.status(500).json({ error: error.message || "Failed to generate study notes." });
   }
 });
 
