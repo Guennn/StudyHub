@@ -10,11 +10,32 @@ const PORT = Number(process.env.PORT || 3001);
 app.use(cors());
 app.use(express.json({ limit: "10mb" }));
 
+const requestBuckets = new Map();
+const AI_RATE_LIMIT = Math.max(5, Number(process.env.AI_REQUESTS_PER_MINUTE || 30));
+app.use(["/api/generate-reviewer", "/api/generate-flashcards", "/api/generate-quiz", "/api/study-chat", "/api/generate-notes"], (req, res, next) => {
+  const ip = req.ip || req.socket?.remoteAddress || "unknown";
+  const now = Date.now();
+  let bucket = requestBuckets.get(ip);
+  if (!bucket || now - bucket.startedAt >= 60000) bucket = { startedAt: now, count: 0 };
+  bucket.count += 1;
+  requestBuckets.set(ip, bucket);
+  if (bucket.count > AI_RATE_LIMIT) {
+    return res.status(429).json({ error: "Too many AI requests in a short time. Please wait a minute and try again." });
+  }
+  // Periodically prune stale entries to keep the in-memory map bounded.
+  if (requestBuckets.size > 1000) {
+    for (const [key, value] of requestBuckets) if (now - value.startedAt > 120000) requestBuckets.delete(key);
+  }
+  next();
+});
+
 const SETTINGS = {
   maxTextLength: Number(process.env.MAX_TEXT_LENGTH || 150000),
   timeout: Number(process.env.AI_TIMEOUT || 45000),
   ollamaTimeout: Number(process.env.OLLAMA_TIMEOUT || 90000),
-  retries: Number(process.env.AI_RETRIES || 1),
+  retries: Math.max(0, Number(process.env.AI_RETRIES || 1)),
+  circuitThreshold: Math.max(1, Number(process.env.AI_CIRCUIT_THRESHOLD || 2)),
+  circuitCooldown: Math.max(10000, Number(process.env.AI_CIRCUIT_COOLDOWN || 60000)),
   geminiModel: process.env.GEMINI_MODEL || "gemini-3.8-flash",
   groqModel: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
   openRouterModel: process.env.OPENROUTER_MODEL || "openrouter/free",
@@ -67,6 +88,12 @@ function extractErrorMessage(error) {
   if (!error) return "Unknown error.";
   if (error.name === "AbortError") return "The request timed out.";
   return error.message || String(error);
+}
+
+function isRetryableError(error) {
+  const message = extractErrorMessage(error).toLowerCase();
+  // Rate limits, transient server errors, connection problems and timeouts can recover.
+  return error?.retryable === true || /timeout|timed out|429|500|502|503|504|temporarily unavailable|network|fetch failed|connection refused|econn|socket/i.test(message);
 }
 
 // AI PROVIDERS
@@ -212,7 +239,21 @@ async function callOllama(prompt) {
   return result.trim();
 }
 
-// FALLBACK SYSTEM
+// FALLBACK SYSTEM WITH PROVIDER CIRCUIT BREAKERS
+// A provider that repeatedly fails is temporarily skipped, then automatically retried later.
+const providerStates = new Map();
+const providerStats = new Map();
+
+function getProviderState(name) {
+  if (!providerStates.has(name)) {
+    providerStates.set(name, { failures: 0, blockedUntil: 0, lastError: null, lastFailureAt: null, lastSuccessAt: null });
+  }
+  return providerStates.get(name);
+}
+function getProviderStats(name) {
+  if (!providerStats.has(name)) providerStats.set(name, { calls: 0, successes: 0, failures: 0, totalMs: 0, lastDurationMs: null });
+  return providerStats.get(name);
+}
 
 const providers = [
   { name: "Gemini", configured: () => Boolean(process.env.GEMINI_API_KEY), run: callGemini },
@@ -221,41 +262,92 @@ const providers = [
   { name: "Ollama", configured: () => true, run: callOllama },
 ];
 
+function providerStatus(provider) {
+  const state = getProviderState(provider.name);
+  const stats = getProviderStats(provider.name);
+  const configured = provider.configured();
+  const coolingDown = state.blockedUntil > Date.now();
+  return {
+    configured,
+    status: !configured ? "not-configured" : coolingDown ? "cooldown" : "ready",
+    cooldownRemainingMs: coolingDown ? state.blockedUntil - Date.now() : 0,
+    failures: state.failures,
+    lastError: state.lastError,
+    lastFailureAt: state.lastFailureAt,
+    lastSuccessAt: state.lastSuccessAt,
+    calls: stats.calls,
+    successes: stats.successes,
+    totalFailures: stats.failures,
+    averageDurationMs: stats.calls ? Math.round(stats.totalMs / stats.calls) : null,
+    lastDurationMs: stats.lastDurationMs,
+  };
+}
+
 async function generateWithFallback(prompt) {
   const errors = [];
+  const skipped = [];
 
   for (const provider of providers) {
     if (!provider.configured()) {
-      console.log(`[StudyHub] Skipping ${provider.name}: not configured.`);
+      skipped.push(`${provider.name} (not configured)`);
+      continue;
+    }
+
+    const state = getProviderState(provider.name);
+    if (state.blockedUntil > Date.now()) {
+      skipped.push(`${provider.name} (cooldown)`);
+      console.log(`[StudyHub] Skipping ${provider.name}: circuit breaker cooldown.`);
       continue;
     }
 
     console.log(`[StudyHub] Trying ${provider.name}...`);
+    let providerSucceeded = false;
 
     for (let attempt = 0; attempt <= SETTINGS.retries; attempt++) {
+      const stats = getProviderStats(provider.name);
+      const startedAt = Date.now();
+      stats.calls += 1;
       try {
         const result = await provider.run(prompt);
-
-        console.log(`[StudyHub] SUCCESS: ${provider.name}`);
-
-        return { result, provider: provider.name };
+        const duration = Date.now() - startedAt;
+        stats.successes += 1;
+        stats.totalMs += duration;
+        stats.lastDurationMs = duration;
+        state.failures = 0;
+        state.blockedUntil = 0;
+        state.lastError = null;
+        state.lastSuccessAt = new Date().toISOString();
+        providerSucceeded = true;
+        console.log(`[StudyHub] SUCCESS: ${provider.name} (${duration}ms)`);
+        return { result, provider: provider.name, providerDurationMs: duration };
       } catch (error) {
         const message = extractErrorMessage(error);
+        const duration = Date.now() - startedAt;
+        stats.failures += 1;
+        stats.totalMs += duration;
+        stats.lastDurationMs = duration;
+        state.failures += 1;
+        state.lastError = message.slice(0, 300);
+        state.lastFailureAt = new Date().toISOString();
+        console.error(`[StudyHub] ${provider.name} failed (attempt ${attempt + 1}): ${message}`);
 
-        console.error(
-          `[StudyHub] ${provider.name} failed (attempt ${attempt + 1}): ${message}`
-        );
-
-        if (attempt < SETTINGS.retries) {
-          await delay(1000);
-        } else {
-          errors.push(`${provider.name}: ${message}`);
+        if (attempt < SETTINGS.retries && isRetryableError(error)) {
+          await delay(Math.min(1500 * (attempt + 1), 4000));
+          continue;
         }
+        errors.push(`${provider.name}: ${message}`);
+        break;
       }
+    }
+
+    if (!providerSucceeded && state.failures >= SETTINGS.circuitThreshold) {
+      state.blockedUntil = Date.now() + SETTINGS.circuitCooldown;
+      console.warn(`[StudyHub] Circuit breaker opened for ${provider.name} (${SETTINGS.circuitCooldown}ms).`);
     }
   }
 
-  throw new Error("All AI providers failed.\n\n" + errors.join("\n"));
+  const detail = errors.length ? errors.join("\n") : "No configured provider was available.";
+  throw new Error(`StudyHub's AI services are temporarily unavailable. Please try again shortly.\n\n${detail}`);
 }
 
 // JSON PARSING
@@ -477,18 +569,15 @@ ${text}
 
 app.get("/api/health", async (req, res) => {
   let ollamaStatus = "unreachable";
-
   try {
-    const response = await fetchWithTimeout(
-      `${SETTINGS.ollamaUrl}/api/tags`,
-      {},
-      5000
-    );
+    const response = await fetchWithTimeout(`${SETTINGS.ollamaUrl}/api/tags`, {}, 5000);
     ollamaStatus = response.ok ? "online" : "error";
   } catch {
     ollamaStatus = "unreachable";
   }
 
+  const providerDetails = Object.fromEntries(providers.map((provider) => [provider.name.toLowerCase(), providerStatus(provider)]));
+  providerDetails.ollama.localStatus = ollamaStatus;
   res.json({
     status: "online",
     service: "StudyHub API",
@@ -498,9 +587,14 @@ app.get("/api/health", async (req, res) => {
       openrouter: Boolean(process.env.OPENROUTER_API_KEY),
       ollama: ollamaStatus,
     },
+    providerDetails,
     settings: {
       maxTextLength: SETTINGS.maxTextLength,
       timeout: SETTINGS.timeout,
+      ollamaTimeout: SETTINGS.ollamaTimeout,
+      retries: SETTINGS.retries,
+      circuitThreshold: SETTINGS.circuitThreshold,
+      circuitCooldownMs: SETTINGS.circuitCooldown,
     },
   });
 });
@@ -566,7 +660,7 @@ app.post("/api/study-chat", async (req, res) => {
       throw new Error("Your question is too long.");
     }
 
-    const history = req.body?.history || [];
+    const history = Array.isArray(req.body?.history) ? req.body.history.slice(-8).map((item) => ({ role: item?.role === "assistant" ? "assistant" : "user", content: String(item?.content || "").slice(0, 3000) })) : [];
     const prompt = createChatPrompt(text, question, history);
     const { result, provider } = await generateWithFallback(prompt);
 
@@ -627,5 +721,7 @@ app.listen(PORT, () => {
   console.log(" Ollama: AVAILABLE FOR LOCAL CHECK");
   console.log("");
   console.log(" Fallback order: Gemini > Groq > OpenRouter > Ollama");
+  console.log(` Circuit breaker: ${SETTINGS.circuitThreshold} failures / ${SETTINGS.circuitCooldown}ms cooldown`);
+  console.log(` AI request guard: ${AI_RATE_LIMIT} requests/IP/minute`);
   console.log("--------------------------------------");
 });

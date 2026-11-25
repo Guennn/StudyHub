@@ -275,6 +275,7 @@ const [cloudHydrated, setCloudHydrated] = useState(false);
     getSavedData(KEYS.theme, false),
   );
   const [health, setHealth] = useState("checking");
+  const [aiProviderStatus, setAiProviderStatus] = useState(null);
 
   useEffect(() => {
     checkBackend();
@@ -420,9 +421,17 @@ const [cloudHydrated, setCloudHydrated] = useState(false);
   async function checkBackend() {
     try {
       const response = await fetch(`${API}/health`);
-      setHealth(response.ok ? "online" : "offline");
+      if (!response.ok) {
+        setHealth("offline");
+        setAiProviderStatus(null);
+        return;
+      }
+      const data = await response.json();
+      setHealth("online");
+      setAiProviderStatus(data.providerDetails || null);
     } catch {
       setHealth("offline");
+      setAiProviderStatus(null);
     }
   }
 
@@ -2849,6 +2858,24 @@ const [cloudHydrated, setCloudHydrated] = useState(false);
               Backend {health === "online" ? "Online" : health === "checking" ? "Checking..." : "Offline"}
             </span>
           </div>
+          {health === "online" && aiProviderStatus && (
+            <div className="ai-provider-monitor" title="Provider configuration and circuit-breaker status">
+              <small className="ai-provider-monitor-title">AI PROVIDERS</small>
+              {Object.entries(aiProviderStatus).map(([name, status]) => {
+                const configured = status?.configured;
+                const cooling = status?.status === "cooldown";
+                const online = configured && !cooling && (name !== "ollama" || status.localStatus === "online");
+                const label = !configured ? "Not configured" : cooling ? "Cooling down" : name === "ollama" && status.localStatus !== "online" ? "Local offline" : "Ready";
+                return (
+                  <div className="ai-provider-monitor-row" key={name}>
+                    <span className={`ai-provider-mini-dot ${online ? "ready" : cooling ? "cooldown" : "unavailable"}`} />
+                    <span>{name.charAt(0).toUpperCase() + name.slice(1)}</span>
+                    <small>{label}</small>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           <button className="theme-toggle" onClick={() => setDarkMode((previous) => !previous)}>
             {darkMode ? "☀️ Light Mode" : "🌙 Dark Mode"}
